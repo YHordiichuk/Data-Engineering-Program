@@ -1,0 +1,4 @@
+id,prompt,verdict,score,summary,link,ran_at
+q1,Explain Kafka consumer group rebalancing and when it can cause duplicate message processing.,,,,,
+q2,"Write a PySpark job that deduplicates a parquet dataset on a composite key, keeping the most recent record per key.",,,,,
+q3,Make the data better.,,,,,
