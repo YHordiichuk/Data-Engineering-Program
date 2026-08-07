@@ -2,12 +2,17 @@
 
 ## What this is
 
-A small spike (time-boxed proof-of-concept) exploring a simple pattern for a
-notification bot: watch one or more **events**, and send a notification when
-an event's condition turns good (*trigger*), and another when it turns bad
-again (*reverse*). It's not production-hardened — no database, no scheduler
-service, just a runnable Python script — the goal is to validate that the
-event abstraction is easy to extend before investing in anything bigger.
+A small spike (time-boxed proof-of-concept) exploring two things:
+
+1. A notification bot pattern: watch one or more **events**, and send a
+   notification when an event's condition turns good (*trigger*), and
+   another when it turns bad again (*reverse*).
+2. The reverse direction: a **daily check-in** where the bot asks you a
+   question and stores your answer, plus a small **tracker** that reports
+   on recurring patterns in that data over time.
+
+It's not production-hardened — the goal is to validate these patterns
+before investing in anything bigger, not to build a finished product.
 
 Two example events ship with this spike:
 
@@ -42,6 +47,56 @@ printed to the console otherwise — so the demo runs with zero setup.
 
 Nothing else needs to change — `NotificationBot` handles the rest.
 
+## Daily check-in
+
+Once a day, the bot sends a Telegram prompt and expects a single reply with
+4 numbers, space or comma separated:
+
+```
+mood physical sleep productivity
+```
+
+- `mood` — 1-5 (subjective scale)
+- `physical` — 1-5 (physical/self-balance, subjective scale)
+- `sleep` — hours, 0-24 (decimals allowed)
+- `productivity` — 1-5 (subjective scale)
+
+Example: `4 3 7 5`. An invalid reply (wrong count, non-numeric, or a value
+out of range) gets a message back asking you to resend in the right format.
+
+Each day's entry is stored in a local SQLite database (`checkins.db` by
+default); resending on the same day overwrites that day's entry.
+
+- `src/checkin_parser.py` — pure parsing/validation of the one-line reply.
+- `src/checkin_store.py` — SQLite repository (`checkins` table, one row
+  per day).
+- `src/checkin_bot.py` — long-running Telegram process: schedules the
+  daily prompt via `python-telegram-bot`'s `JobQueue`, and a
+  `MessageHandler` receives and stores the reply.
+- `src/checkin_tracker.py` / `src/checkin_report.py` — reads the stored
+  history and reports overall/rolling averages, per-weekday averages
+  (e.g. "sleep is consistently low on Mondays"), and low-value streaks.
+
+### Running the check-in bot
+
+```bash
+python src/checkin_bot.py
+```
+
+This is a separate, long-running process from `main.py`'s one-shot demo
+(it polls Telegram indefinitely), so it's run on its own. Configure the
+prompt time via `CHECKIN_HOUR` / `CHECKIN_MINUTE` / `CHECKIN_TIMEZONE` in
+`.env` (defaults to 20:00 UTC).
+
+### Running the tracker report
+
+```bash
+python src/checkin_report.py
+```
+
+Prints averages, rolling averages, per-weekday averages, and any active
+low-value streak alerts for the stored check-ins.
+
 ## Setup
 
 ```bash
@@ -68,7 +123,7 @@ python src/main.py
 ## Running tests
 
 ```bash
-pytest src/test_bot.py -v
+pytest src/ -v
 ```
 
 ## Extension points
@@ -78,3 +133,7 @@ pytest src/test_bot.py -v
   no key required) — the rest of the code doesn't need to change.
 - **Other notification channels**: implement `Notifier` (e.g. Slack webhook,
   email) the same way `TelegramNotifier` does.
+- **Live tracker view**: `checkin_report.py` is a one-shot script you run
+  on demand; a natural next step is a continuously-updating view (e.g. a
+  small web dashboard) built on top of the same `checkin_tracker.py`
+  report logic — out of scope for this spike.
