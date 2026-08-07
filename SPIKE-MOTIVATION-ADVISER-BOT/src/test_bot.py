@@ -1,5 +1,5 @@
 from datetime import date, timedelta
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -66,16 +66,17 @@ def test_motivation_event_uses_expected_quote_pools():
 
 
 def test_telegram_notifier_sends_expected_payload():
-    notifier = TelegramNotifier(bot_token="TESTTOKEN", chat_id="12345")
+    with patch("notifier.Bot") as mock_bot_cls:
+        mock_bot = mock_bot_cls.return_value
+        mock_bot.send_message = AsyncMock()
 
-    with patch("notifier.requests.post") as mock_post:
-        mock_post.return_value.raise_for_status.return_value = None
+        notifier = TelegramNotifier(bot_token="TESTTOKEN", chat_id="12345")
         notifier.send("stargazing", "Clear skies tonight!")
 
-    mock_post.assert_called_once()
-    url, kwargs = mock_post.call_args[0][0], mock_post.call_args[1]
-    assert url == "https://api.telegram.org/botTESTTOKEN/sendMessage"
-    assert kwargs["json"] == {"chat_id": "12345", "text": "[stargazing] Clear skies tonight!"}
+    mock_bot_cls.assert_called_once_with(token="TESTTOKEN")
+    mock_bot.send_message.assert_awaited_once_with(
+        chat_id="12345", text="[stargazing] Clear skies tonight!"
+    )
 
 
 if __name__ == "__main__":

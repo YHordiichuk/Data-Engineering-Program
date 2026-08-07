@@ -25,7 +25,7 @@ printed to the console otherwise — so the demo runs with zero setup.
 - `src/events.py` — `Event` abstract base class (`evaluate`, `on_trigger`,
   `on_reverse`) plus the two example events.
 - `src/notifier.py` — `Notifier` abstract base class plus `ConsoleNotifier`
-  and `TelegramNotifier`.
+  and `TelegramNotifier` (built on `python-telegram-bot`'s `Bot` client).
 - `src/bot.py` — `NotificationBot`: remembers each event's last known
   state and calls `on_trigger`/`on_reverse` **only when the state actually
   flips**. This is the one place transition tracking lives, so new events
